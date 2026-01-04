@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Q-EDGE OS v2.0 — Video with Audio Narration</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --bg-primary: #0A1628;
+      --bg-secondary: #1E293B;
+      --accent-blue: #00D4FF;
+      --accent-purple: #7C3AED;
+      --accent-green: #10B981;
+      --accent-orange: #F59E0B;
+      --accent-red: #EF4444;
+      --text-primary: #FFFFFF;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+    }
+    
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    
+    /* Start Screen */
+    .start-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(10, 22, 40, 0.98);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 2000;
+      transition: opacity 0.5s ease;
+    }
+    
+    .start-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    
+    .start-title {
+      font-size: 48px;
+      font-weight: 700;
+      color: var(--accent-blue);
+      margin-bottom: 16px;
+    }
+    
+    .start-subtitle {
+      font-size: 20px;
+      color: var(--text-secondary);
+      margin-bottom: 40px;
+    }
+    
+    .start-btn {
+      background: linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-purple) 100%);
+      border: none;
+      color: white;
+      padding: 20px 60px;
+      font-size: 24px;
+      font-weight: 600;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .start-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 10px 40px rgba(0, 212, 255, 0.3);
+    }
+    
+    .start-note {
+      margin-top: 24px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    
+    .voice-select {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 14px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--accent-blue);
+      color: var(--text-primary);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    
+    .video-container {
+      width: 100%;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .scene {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: calc(100% - 120px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+      padding: 40px 60px;
+    }
+    
+    .scene.active {
+      opacity: 1;
+      visibility: visible;
+    }
+    
+    /* Background */
+    .grid-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 20s linear infinite;
+    }
+    
+    @keyframes gridMove {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(50px, 50px); }
+    }
+    
+    .particles {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    
+    .particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: var(--accent-blue);
+      border-radius: 50%;
+      opacity: 0.3;
+      animation: float 15s infinite ease-in-out;
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translateY(0) translateX(0); opacity: 0.3; }
+      50% { transform: translateY(-100px) translateX(50px); opacity: 0.6; }
+    }
+    
+    /* Typography */
+    .main-title {
+      font-size: clamp(48px, 8vw, 96px);
+      font-weight: 700;
+      color: var(--accent-blue);
+      text-align: center;
+      letter-spacing: 4px;
+      animation: glowPulse 2s ease-in-out infinite;
+    }
+    
+    @keyframes glowPulse {
+      0%, 100% { text-shadow: 0 0 20px rgba(0, 212, 255, 0.3); }
+      50% { text-shadow: 0 0 40px rgba(0, 212, 255, 0.6); }
+    }
+    
+    .subtitle {
+      font-size: clamp(18px, 2.5vw, 28px);
+      color: var(--text-secondary);
+      text-align: center;
+      margin-top: 16px;
+      font-style: italic;
+    }
+    
+    .section-title {
+      font-size: clamp(28px, 4vw, 48px);
+      font-weight: 700;
+      color: var(--text-primary);
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    
+    .highlight { color: var(--accent-blue); }
+    
+    /* Narration Box */
+    .narration-container {
+      position: fixed;
+      bottom: 50px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      max-width: 900px;
+      z-index: 100;
+    }
+    
+    .narration-box {
+      background: rgba(0, 0, 0, 0.9);
+      border: 1px solid rgba(0, 212, 255, 0.4);
+      border-radius: 10px;
+      padding: 16px 28px;
+    }
+    
+    .narration-label {
+      font-size: 10px;
+      color: var(--accent-blue);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .speaking-indicator {
+      width: 8px;
+      height: 8px;
+      background: var(--accent-green);
+      border-radius: 50%;
+      animation: pulse 1s ease-in-out infinite;
+    }
+    
+    .speaking-indicator.paused {
+      background: var(--accent-orange);
+      animation: none;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+    
+    .narration-text {
+      font-size: 16px;
+      color: var(--text-primary);
+      line-height: 1.6;
+      text-align: center;
+    }
+    
+    /* Stats */
+    .stats-container {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 1000px;
+    }
+    
+    .stat-card {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(0, 212, 255, 0.2);
+      border-radius: 12px;
+      padding: 24px 32px;
+      text-align: center;
+      min-width: 200px;
+      transform: translateY(30px);
+      opacity: 0;
+      animation: slideUp 0.6s ease forwards;
+    }
+    
+    .stat-card:nth-child(1) { animation-delay: 0.2s; border-left: 4px solid var(--accent-red); }
+    .stat-card:nth-child(2) { animation-delay: 0.4s; border-left: 4px solid var(--accent-orange); }
+    .stat-card:nth-child(3) { animation-delay: 0.6s; border-left: 4px solid var(--accent-purple); }
+    
+    @keyframes slideUp {
+      to { transform: translateY(0); opacity: 1; }
+    }
+    
+    .stat-number { font-size: 44px; font-weight: 700; color: var(--accent-blue); }
+    .stat-label { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-top: 6px; }
+    
+    /* Pillars */
+    .pillars-container {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      max-width: 850px;
+      width: 100%;
+    }
+    
+    .pillar {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.9) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+      transform: scale(0.8);
+      opacity: 0;
+      animation: popIn 0.5s ease forwards;
+    }
+    
+    .pillar:nth-child(1) { animation-delay: 0.1s; border-top: 3px solid var(--accent-purple); }
+    .pillar:nth-child(2) { animation-delay: 0.2s; border-top: 3px solid var(--accent-blue); }
+    .pillar:nth-child(3) { animation-delay: 0.3s; border-top: 3px solid var(--accent-green); }
+    .pillar:nth-child(4) { animation-delay: 0.4s; border-top: 3px solid var(--accent-orange); }
+    .pillar:nth-child(5) { animation-delay: 0.5s; border-top: 3px solid var(--accent-red); }
+    .pillar:nth-child(6) { animation-delay: 0.6s; border-top: 3px solid var(--text-secondary); }
+    
+    @keyframes popIn { to { transform: scale(1); opacity: 1; } }
+    
+    .pillar-icon { font-size: 28px; margin-bottom: 8px; }
+    .pillar-title { font-size: 12px; font-weight: 600; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 1px; }
+    .pillar-desc { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+    
+    /* Algorithms */
+    .algo-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 600px;
+      width: 100%;
+    }
+    
+    .algo-card {
+      display: flex;
+      align-items: center;
+      background: rgba(30, 41, 59, 0.8);
+      border-radius: 8px;
+      padding: 12px 18px;
+      transform: translateX(-50px);
+      opacity: 0;
+      animation: slideRight 0.5s ease forwards;
+    }
+    
+    .algo-card:nth-child(1) { animation-delay: 0.1s; border-left: 4px solid var(--accent-purple); }
+    .algo-card:nth-child(2) { animation-delay: 0.2s; border-left: 4px solid var(--accent-blue); }
+    .algo-card:nth-child(3) { animation-delay: 0.3s; border-left: 4px solid var(--accent-orange); }
+    .algo-card:nth-child(4) { animation-delay: 0.4s; border-left: 4px solid var(--accent-green); }
+    
+    @keyframes slideRight { to { transform: translateX(0); opacity: 1; } }
+    
+    .algo-name { font-size: 14px; font-weight: 700; color: var(--accent-blue); width: 110px; }
+    .algo-desc { flex: 1; font-size: 12px; color: var(--text-secondary); }
+    .algo-badge { background: var(--accent-green); color: #000; font-size: 9px; font-weight: 600; padding: 3px 8px; border-radius: 4px; }
+    .algo-badge.backup { background: var(--accent-orange); }
+    
+    /* Innovations */
+    .innovation-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      max-width: 900px;
+    }
+    
+    .innovation-card {
+      background: rgba(30, 41, 59, 0.8);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+      transform: scale(0);
+      animation: scaleIn 0.4s ease forwards;
+    }
+    
+    .innovation-card:nth-child(1) { animation-delay: 0.05s; border-top: 3px solid var(--accent-green); }
+    .innovation-card:nth-child(2) { animation-delay: 0.1s; border-top: 3px solid var(--accent-purple); }
+    .innovation-card:nth-child(3) { animation-delay: 0.15s; border-top: 3px solid var(--accent-orange); }
+    .innovation-card:nth-child(4) { animation-delay: 0.2s; border-top: 3px solid var(--accent-blue); }
+    .innovation-card:nth-child(5) { animation-delay: 0.25s; border-top: 3px solid var(--accent-red); }
+    .innovation-card:nth-child(6) { animation-delay: 0.3s; border-top: 3px solid #06B6D4; }
+    .innovation-card:nth-child(7) { animation-delay: 0.35s; border-top: 3px solid #EC4899; }
+    .innovation-card:nth-child(8) { animation-delay: 0.4s; border-top: 3px solid #8B5CF6; }
+    .innovation-card:nth-child(9) { animation-delay: 0.45s; border-top: 3px solid #84CC16; }
+    .innovation-card:nth-child(10) { animation-delay: 0.5s; border-top: 3px solid var(--text-secondary); }
+    
+    @keyframes scaleIn { to { transform: scale(1); } }
+    
+    .innovation-name { font-size: 11px; font-weight: 700; color: var(--accent-blue); }
+    .innovation-desc { font-size: 9px; color: var(--text-muted); margin-top: 3px; }
+    
+    /* Industries */
+    .industry-container {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 950px;
+    }
+    
+    .industry-card {
+      background: rgba(30, 41, 59, 0.8);
+      border-radius: 8px;
+      padding: 16px 20px;
+      min-width: 170px;
+      transform: translateY(30px);
+      opacity: 0;
+      animation: slideUp 0.5s ease forwards;
+    }
+    
+    .industry-card:nth-child(1) { animation-delay: 0.1s; border-left: 4px solid var(--accent-orange); }
+    .industry-card:nth-child(2) { animation-delay: 0.2s; border-left: 4px solid var(--accent-red); }
+    .industry-card:nth-child(3) { animation-delay: 0.3s; border-left: 4px solid var(--accent-green); }
+    .industry-card:nth-child(4) { animation-delay: 0.4s; border-left: 4px solid var(--accent-purple); }
+    .industry-card:nth-child(5) { animation-delay: 0.5s; border-left: 4px solid var(--accent-blue); }
+    
+    .industry-icon { font-size: 24px; margin-bottom: 6px; }
+    .industry-name { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+    .industry-detail { font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+    
+    /* Table */
+    .comparison-table {
+      background: rgba(30, 41, 59, 0.9);
+      border-radius: 10px;
+      overflow: hidden;
+      max-width: 750px;
+      width: 100%;
+    }
+    
+    .table-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .table-row.header { background: var(--bg-primary); }
+    
+    .table-cell {
+      padding: 10px 12px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .table-cell:first-child { justify-content: flex-start; }
+    .table-cell.header { font-weight: 700; color: var(--text-secondary); }
+    .table-cell.qedge { background: rgba(0, 212, 255, 0.1); color: var(--accent-blue); font-weight: 700; }
+    
+    .check { color: var(--accent-green); font-size: 16px; }
+    .cross { color: var(--accent-red); font-size: 16px; }
+    .warn { color: var(--accent-orange); font-size: 12px; }
+    
+    /* Market */
+    .market-stats { display: flex; gap: 32px; margin-top: 20px; }
+    .market-stat { text-align: center; }
+    .market-number { font-size: 38px; font-weight: 700; color: var(--accent-blue); }
+    .market-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
+    
+    /* CTA */
+    .cta-container { text-align: center; }
+    .cta-tagline { font-size: clamp(18px, 3vw, 28px); color: var(--text-primary); font-style: italic; margin-top: 20px; }
+    .cta-features { display: flex; gap: 24px; margin-top: 28px; flex-wrap: wrap; justify-content: center; }
+    .cta-feature { text-align: center; }
+    .cta-feature-icon { font-size: 26px; margin-bottom: 6px; }
+    .cta-feature-text { font-size: 10px; color: var(--accent-blue); font-weight: 600; }
+    
+    /* Progress */
+    .progress-container {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      z-index: 1000;
+    }
+    
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple));
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    
+    /* Controls */
+    .controls {
+      position: fixed;
+      bottom: 12px;
+      right: 16px;
+      display: flex;
+      gap: 6px;
+      z-index: 1000;
+    }
+    
+    .control-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(0, 212, 255, 0.3);
+      color: var(--text-primary);
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.3s ease;
+    }
+    
+    .control-btn:hover {
+      background: rgba(0, 212, 255, 0.2);
+      border-color: var(--accent-blue);
+    }
+    
+    .control-btn.active {
+      background: var(--accent-blue);
+      color: var(--bg-primary);
+    }
+    
+    .scene-indicator {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      font-size: 11px;
+      color: var(--text-muted);
+      z-index: 1000;
+    }
+    
+    .scene-number { color: var(--accent-blue); font-weight: 700; }
+    
+    .timer {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: 'Courier New', monospace;
+      z-index: 1000;
+    }
+    
+    /* Three Threats */
+    .threats-container {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      max-width: 950px;
+    }
+    
+    .threat-card {
+      background: rgba(30, 41, 59, 0.9);
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+      transform: translateY(40px);
+      opacity: 0;
+      animation: slideUp 0.6s ease forwards;
+    }
+    
+    .threat-card:nth-child(1) { animation-delay: 0.2s; border-top: 4px solid var(--accent-purple); }
+    .threat-card:nth-child(2) { animation-delay: 0.4s; border-top: 4px solid var(--accent-blue); }
+    .threat-card:nth-child(3) { animation-delay: 0.6s; border-top: 4px solid var(--accent-green); }
+    
+    .threat-icon { font-size: 36px; margin-bottom: 10px; }
+    .threat-title { font-size: 13px; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+    .threat-item { font-size: 11px; color: var(--text-secondary); margin: 5px 0; display: flex; align-items: center; gap: 6px; justify-content: center; }
+    .threat-bullet { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+    .threat-bullet.red { background: var(--accent-red); }
+    .threat-bullet.orange { background: var(--accent-orange); }
+    .threat-bullet.green { background: var(--accent-green); }
+    
+    .divider {
+      width: 160px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent-blue), transparent);
+      margin: 14px 0;
+    }
+    
+    /* Pipeline */
+    .pipeline {
+      display: flex;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.8);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    
+    .pipeline-step { flex: 1; text-align: center; padding: 10px; }
+    .pipeline-step-icon { font-size: 28px; margin-bottom: 6px; }
+    .pipeline-step-title { font-size: 11px; font-weight: 700; margin-top: 4px; }
+    .pipeline-step-desc { font-size: 9px; color: var(--text-muted); }
+    .pipeline-arrow { display: flex; align-items: center; color: var(--text-muted); font-size: 18px; }
+    
+    /* Volume control */
+    .volume-control {
+      position: fixed;
+      bottom: 12px;
+      left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 1000;
+    }
+    
+    .volume-control label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    
+    .volume-slider {
+      width: 80px;
+      height: 4px;
+      -webkit-appearance: none;
+      background: var(--bg-secondary);
+      border-radius: 2px;
+      outline: none;
+    }
+    
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      background: var(--accent-blue);
+      border-radius: 50%;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- Start Screen -->
+  <div class="start-screen" id="startScreen">
+    <div class="start-title">Q-EDGE OS v2.0</div>
+    <div class="start-subtitle">Animated Video Walkthrough with Audio</div>
+    <button class="start-btn" id="startBtn">▶ Play Video with Audio</button>
+    <div class="start-note">Click to start (audio requires user interaction)</div>
+    <select class="voice-select" id="voiceSelect">
+      <option value="">Loading voices...</option>
+    </select>
+    <div class="start-note" style="margin-top: 10px;">Select a voice above (English recommended)</div>
+  </div>
+
+  <div class="video-container">
+    <div class="grid-bg"></div>
+    <div class="particles" id="particles"></div>
+    
+    <!-- SCENE 1: Title -->
+    <div class="scene active" id="scene1">
+      <div class="main-title">Q-EDGE OS</div>
+      <div class="divider"></div>
+      <div style="font-size: 24px; color: var(--text-primary); margin: 8px 0;">v2.0</div>
+      <div class="subtitle">Securing Tomorrow's Infrastructure Today</div>
+      <div style="margin-top: 28px; font-size: 12px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase;">
+        Quantum-Resistant Security • Autonomous AI • Self-Healing
+      </div>
+    </div>
+    
+    <!-- SCENE 2: The Threat -->
+    <div class="scene" id="scene2">
+      <div class="section-title" style="color: var(--accent-red);">The Invisible Threat</div>
+      <div class="stats-container">
+        <div class="stat-card">
+          <div class="stat-number">55B</div>
+          <div class="stat-label">Connected Devices</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">40%</div>
+          <div class="stat-label">Supply Chain Breaches</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" style="font-size: 26px;">"HNDL"</div>
+          <div class="stat-label">Harvest Now, Decrypt Later</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SCENE 3: Three Threats -->
+    <div class="scene" id="scene3">
+      <div class="section-title">Three Converging Threats</div>
+      <div class="threats-container">
+        <div class="threat-card">
+          <div class="threat-icon">⚛️</div>
+          <div class="threat-title">Quantum Threat</div>
+          <div class="threat-item"><span class="threat-bullet red"></span> Encryption BROKEN</div>
+          <div class="threat-item"><span class="threat-bullet orange"></span> HNDL attacks ACTIVE</div>
+          <div class="threat-item"><span class="threat-bullet green"></span> Q-Day: 3-15 years</div>
+        </div>
+        <div class="threat-card">
+          <div class="threat-icon">☁️</div>
+          <div class="threat-title">Cloud Dependency</div>
+          <div class="threat-item"><span class="threat-bullet red"></span> Air-gapped blocked</div>
+          <div class="threat-item"><span class="threat-bullet red"></span> Data sovereignty</div>
+          <div class="threat-item"><span class="threat-bullet red"></span> Latency issues</div>
+        </div>
+        <div class="threat-card">
+          <div class="threat-icon">⏱️</div>
+          <div class="threat-title">Lifecycle Mismatch</div>
+          <div class="threat-item"><span class="threat-bullet green"></span> Grid: 30 years</div>
+          <div class="threat-item"><span class="threat-bullet green"></span> Medical: 15 years</div>
+          <div class="threat-item"><span class="threat-bullet red"></span> Cloud: ???</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SCENE 4: Solution -->
+    <div class="scene" id="scene4">
+      <div class="section-title">The Solution: <span class="highlight">Q-EDGE OS</span></div>
+      <div class="pillars-container">
+        <div class="pillar"><div class="pillar-icon">🔐</div><div class="pillar-title">Quantum Security</div><div class="pillar-desc">NIST PQC</div></div>
+        <div class="pillar"><div class="pillar-icon">🧠</div><div class="pillar-title">Autonomous AI</div><div class="pillar-desc">No cloud</div></div>
+        <div class="pillar"><div class="pillar-icon">💚</div><div class="pillar-title">Self-Healing</div><div class="pillar-desc">78% faster</div></div>
+        <div class="pillar"><div class="pillar-icon">🛡️</div><div class="pillar-title">Data Sovereignty</div><div class="pillar-desc">Never leaves</div></div>
+        <div class="pillar"><div class="pillar-icon">📡</div><div class="pillar-title">Offline Ready</div><div class="pillar-desc">Air-gapped</div></div>
+        <div class="pillar"><div class="pillar-icon">⏳</div><div class="pillar-title">30-Year Life</div><div class="pillar-desc">Future-proof</div></div>
+      </div>
+    </div>
+    
+    <!-- SCENE 5: Crypto -->
+    <div class="scene" id="scene5">
+      <div class="section-title">Quantum-Resistant Cryptography</div>
+      <div class="algo-container">
+        <div class="algo-card"><div class="algo-name" style="color: var(--accent-purple);">ML-KEM-768</div><div class="algo-desc">Key Encapsulation</div><div class="algo-badge">NIST</div></div>
+        <div class="algo-card"><div class="algo-name">ML-DSA-65</div><div class="algo-desc">Digital Signatures</div><div class="algo-badge">NIST</div></div>
+        <div class="algo-card"><div class="algo-name" style="color: var(--accent-orange);">HQC-256</div><div class="algo-desc">Algorithm Diversity</div><div class="algo-badge backup">BACKUP</div></div>
+        <div class="algo-card"><div class="algo-name" style="color: var(--accent-green);">SLH-DSA</div><div class="algo-desc">Hash-Based</div><div class="algo-badge">NIST</div></div>
+      </div>
+    </div>
+    
+    <!-- SCENE 6: Q-AGENT -->
+    <div class="scene" id="scene6">
+      <div class="section-title">Q-AGENT: <span class="highlight">Edge Intelligence</span></div>
+      <div class="pipeline">
+        <div class="pipeline-step"><div class="pipeline-step-icon">📊</div><div class="pipeline-step-title" style="color: var(--accent-blue);">SENSE</div></div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-step"><div class="pipeline-step-icon">🧠</div><div class="pipeline-step-title" style="color: var(--accent-purple);">DECIDE</div></div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-step"><div class="pipeline-step-icon">⚡</div><div class="pipeline-step-title" style="color: var(--accent-green);">ACT</div></div>
+      </div>
+      <div class="stats-container">
+        <div class="stat-card" style="border-left-color: var(--accent-blue);"><div class="stat-number">85%+</div><div class="stat-label">Accuracy</div></div>
+        <div class="stat-card" style="border-left-color: var(--accent-purple);"><div class="stat-number">24hr</div><div class="stat-label">Warning</div></div>
+        <div class="stat-card" style="border-left-color: var(--accent-green);"><div class="stat-number">&lt;10ms</div><div class="stat-label">Response</div></div>
+      </div>
+    </div>
+    
+    <!-- SCENE 7: Innovations -->
+    <div class="scene" id="scene7">
+      <div class="section-title">10 Breakthrough Innovations</div>
+      <div class="innovation-grid">
+        <div class="innovation-card"><div class="innovation-name">Q-HEAL</div><div class="innovation-desc">Self-healing</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-ZKA</div><div class="innovation-desc">Zero-knowledge</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-SOVEREIGN</div><div class="innovation-desc">Data sovereignty</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-TWIN</div><div class="innovation-desc">Digital twins</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-CAPSULE</div><div class="innovation-desc">Time-locked</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-PROVENANCE</div><div class="innovation-desc">Supply chain</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-PREDICT</div><div class="innovation-desc">Prediction</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-PARTITION</div><div class="innovation-desc">Multi-domain</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-XAI</div><div class="innovation-desc">Explainable</div></div>
+        <div class="innovation-card"><div class="innovation-name">Q-RESILIENT</div><div class="innovation-desc">99.9997%</div></div>
+      </div>
+    </div>
+    
+    <!-- SCENE 8: Industries -->
+    <div class="scene" id="scene8">
+      <div class="section-title">Built for Critical Infrastructure</div>
+      <div class="industry-container">
+        <div class="industry-card"><div class="industry-icon">⚡</div><div class="industry-name">Energy</div><div class="industry-detail">30-year lifecycle</div></div>
+        <div class="industry-card"><div class="industry-icon">🏥</div><div class="industry-name">Healthcare</div><div class="industry-detail">FDA compliant</div></div>
+        <div class="industry-card"><div class="industry-icon">🛡️</div><div class="industry-name">Defense</div><div class="industry-detail">ITAR ready</div></div>
+        <div class="industry-card"><div class="industry-icon">🚆</div><div class="industry-name">Railways</div><div class="industry-detail">IEC 63452</div></div>
+        <div class="industry-card"><div class="industry-icon">🏭</div><div class="industry-name">Industrial</div><div class="industry-detail">IEC 62443</div></div>
+      </div>
+      <div class="market-stats">
+        <div class="market-stat"><div class="market-number">$200B+</div><div class="market-label">Market</div></div>
+        <div class="market-stat"><div class="market-number">18%</div><div class="market-label">CAGR</div></div>
+        <div class="market-stat"><div class="market-number">9</div><div class="market-label">Verticals</div></div>
+      </div>
+    </div>
+    
+    <!-- SCENE 9: Competitive -->
+    <div class="scene" id="scene9">
+      <div class="section-title">Competitive Advantage</div>
+      <div class="comparison-table">
+        <div class="table-row header">
+          <div class="table-cell header">Capability</div>
+          <div class="table-cell header qedge">Q-EDGE</div>
+          <div class="table-cell header">AWS</div>
+          <div class="table-cell header">Azure</div>
+          <div class="table-cell header">RTOS</div>
+        </div>
+        <div class="table-row"><div class="table-cell">Post-Quantum</div><div class="table-cell qedge"><span class="check">✓</span></div><div class="table-cell"><span class="cross">✗</span></div><div class="table-cell"><span class="cross">✗</span></div><div class="table-cell"><span class="cross">✗</span></div></div>
+        <div class="table-row"><div class="table-cell">On-Device AI</div><div class="table-cell qedge"><span class="check">✓</span></div><div class="table-cell"><span class="warn">Cloud</span></div><div class="table-cell"><span class="warn">Cloud</span></div><div class="table-cell"><span class="cross">✗</span></div></div>
+        <div class="table-row"><div class="table-cell">Offline</div><div class="table-cell qedge"><span class="check">✓</span></div><div class="table-cell"><span class="cross">✗</span></div><div class="table-cell"><span class="cross">✗</span></div><div class="table-cell"><span class="check">✓</span></div></div>
+        <div class="table-row"><div class="table-cell">Self-Healing</div><div class="table-cell qedge"><span class="check">✓</span></div><div class="table-cell"><span class="cross">✗</span></div><div class="table-cell"><span class="warn">⚠</span></div><div class="table-cell"><span class="cross">✗</span></div></div>
+        <div class="table-row"><div class="table-cell">30-Year Life</div><div class="table-cell qedge"><span class="check">✓</span></div><div class="table-cell"><span class="cross">✗</span></div><div class="table-cell"><span class="cross">✗</span></div><div class="table-cell"><span class="check">✓</span></div></div>
+      </div>
+    </div>
+    
+    <!-- SCENE 10: Closing -->
+    <div class="scene" id="scene10">
+      <div class="cta-container">
+        <div class="main-title">Q-EDGE OS</div>
+        <div class="divider"></div>
+        <div style="font-size: 20px; color: var(--text-primary); margin: 6px 0;">v2.0</div>
+        <div class="cta-features">
+          <div class="cta-feature"><div class="cta-feature-icon">🔐</div><div class="cta-feature-text">Quantum</div></div>
+          <div class="cta-feature"><div class="cta-feature-icon">🧠</div><div class="cta-feature-text">AI</div></div>
+          <div class="cta-feature"><div class="cta-feature-icon">💚</div><div class="cta-feature-text">Self-Heal</div></div>
+          <div class="cta-feature"><div class="cta-feature-icon">🛡️</div><div class="cta-feature-text">Sovereign</div></div>
+        </div>
+        <div class="cta-tagline">Securing Tomorrow's Infrastructure Today</div>
+      </div>
+    </div>
+    
+    <!-- Narration Box -->
+    <div class="narration-container">
+      <div class="narration-box">
+        <div class="narration-label"><div class="speaking-indicator" id="speakingIndicator"></div> Speaking</div>
+        <div class="narration-text" id="narrationText"></div>
+      </div>
+    </div>
+    
+    <div class="progress-container"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="scene-indicator">Scene <span class="scene-number" id="sceneNumber">1</span>/10</div>
+    <div class="timer" id="timer">0:00</div>
+    
+    <div class="volume-control">
+      <label>🔊</label>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="1" step="0.1" value="1">
+    </div>
+    
+    <div class="controls">
+      <button class="control-btn" id="prevBtn">◀</button>
+      <button class="control-btn active" id="playPauseBtn">⏸</button>
+      <button class="control-btn" id="nextBtn">▶</button>
+      <button class="control-btn" id="restartBtn">↺</button>
+      <button class="control-btn" id="muteBtn">🔊</button>
+    </div>
+  </div>
+
+  <script>
+    // Narration scripts for each scene
+    const scenes = [
+      { 
+        id: 'scene1',
+        narration: "Introducing Q-EDGE OS. The world's first embedded operating system built for the quantum age. Quantum-resistant security. Autonomous AI. Self-healing architecture."
+      },
+      { 
+        id: 'scene2',
+        narration: "Every day, the world's most critical systems face an invisible threat. Power grids. Medical devices. Defense platforms. Fifty-five billion devices. Connected. Vulnerable. And within the next decade, quantum computers will break the encryption protecting them all."
+      },
+      { 
+        id: 'scene3',
+        narration: "Critical infrastructure faces three converging threats. First: The quantum threat. Adversaries are already harvesting encrypted data today. Second: Cloud dependency. Critical systems are air-gapped and demand real-time response. Third: The lifecycle mismatch. Grid controllers operate for 30 years, but no cloud service can match that timeline."
+      },
+      { 
+        id: 'scene4',
+        narration: "Q-EDGE OS is the answer. Quantum-resistant cryptography using NIST-standardized algorithms. Autonomous AI agents that run entirely on-device. No cloud required. Self-healing security that recovers from attacks without human intervention. This is not an incremental improvement. This is a paradigm shift."
+      },
+      { 
+        id: 'scene5',
+        narration: "At its core, Q-EDGE OS implements cryptographic standards that will define security for the next century. NIST-standardized algorithms including ML-KEM and ML-DSA. Plus algorithm diversity through HQC. A completely different mathematical approach. If one algorithm is compromised, the other remains secure."
+      },
+      { 
+        id: 'scene6',
+        narration: "Q-AGENT brings autonomous intelligence to the edge. Without any cloud dependency. Anomaly detection with 85% accuracy. Predictive maintenance that warns of failures 24 hours before they happen. Threat response in under 10 milliseconds. All running entirely on-device."
+      },
+      { 
+        id: 'scene7',
+        narration: "Q-EDGE OS introduces ten breakthrough innovations. Each a market first. Q-HEAL for self-healing security. Q-SOVEREIGN for cryptographic data sovereignty. Q-ZKA for zero-knowledge attestation. No competitor offers post-quantum cryptography. No competitor offers offline AI. Q-EDGE OS offers all of them."
+      },
+      { 
+        id: 'scene8',
+        narration: "Q-EDGE OS is purpose-built for industries where security is not optional. Energy. Healthcare. Defense. Railways. Industrial. 200 billion dollars of addressable market across 9 verticals. And we're the only solution that fits."
+      },
+      { 
+        id: 'scene9',
+        narration: "The competition cannot match what we've built. AWS and Azure require cloud connectivity. Impossible for air-gapped infrastructure. Traditional RTOS lacks quantum security and AI. Only Q-EDGE OS combines all six capabilities. There is no alternative."
+      },
+      { 
+        id: 'scene10',
+        narration: "The quantum era is coming. The only question is whether you'll be ready. Q-EDGE OS. Post-quantum security. Autonomous intelligence. Self-healing resilience. The world's most advanced embedded security platform. Secure tomorrow's infrastructure. Today."
+      }
+    ];
+    
+    let currentScene = 0;
+    let isPlaying = false;
+    let isMuted = false;
+    let synth = window.speechSynthesis;
+    let currentUtterance = null;
+    let selectedVoice = null;
+    let elapsedTime = 0;
+    let timerInterval = null;
+    
+    // Populate voice selector
+    function populateVoices() {
+      const voices = synth.getVoices();
+      const select = document.getElementById('voiceSelect');
+      select.innerHTML = '';
+      
+      // Filter for English voices
+      const englishVoices = voices.filter(v => v.lang.startsWith('en'));
+      
+      if (englishVoices.length === 0) {
+        select.innerHTML = '<option value="">No voices available</option>';
+        return;
+      }
+      
+      englishVoices.forEach((voice, i) => {
+        const option = document.createElement('option');
+        option.value = i;
+        option.textContent = `${voice.name} (${voice.lang})`;
+        if (voice.name.includes('Google') || voice.name.includes('Microsoft') || voice.default) {
+          option.selected = true;
+          selectedVoice = voice;
+        }
+        select.appendChild(option);
+      });
+      
+      if (!selectedVoice && englishVoices.length > 0) {
+        selectedVoice = englishVoices[0];
+      }
+      
+      select.addEventListener('change', (e) => {
+        selectedVoice = englishVoices[e.target.value];
+      });
+    }
+    
+    // Initialize voices
+    if (synth.onvoiceschanged !== undefined) {
+      synth.onvoiceschanged = populateVoices;
+    }
+    populateVoices();
+    
+    // Create particles
+    function createParticles() {
+      const container = document.getElementById('particles');
+      for (let i = 0; i < 20; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = Math.random() * 100 + '%';
+        particle.style.top = Math.random() * 100 + '%';
+        particle.style.animationDelay = Math.random() * 15 + 's';
+        container.appendChild(particle);
+      }
+    }
+    
+    // Speak text
+    function speak(text, onEnd) {
+      synth.cancel();
+      
+      currentUtterance = new SpeechSynthesisUtterance(text);
+      currentUtterance.voice = selectedVoice;
+      currentUtterance.rate = 0.9;
+      currentUtterance.pitch = 1;
+      currentUtterance.volume = isMuted ? 0 : document.getElementById('volumeSlider').value;
+      
+      currentUtterance.onend = () => {
+        if (onEnd) onEnd();
+      };
+      
+      currentUtterance.onerror = (e) => {
+        console.error('Speech error:', e);
+        if (onEnd) onEnd();
+      };
+      
+      synth.speak(currentUtterance);
+    }
+    
+    // Show scene
+    function showScene(index) {
+      document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+      document.getElementById(scenes[index].id).classList.add('active');
+      document.getElementById('sceneNumber').textContent = index + 1;
+      document.getElementById('narrationText').textContent = scenes[index].narration;
+      
+      const progress = ((index + 1) / scenes.length) * 100;
+      document.getElementById('progressBar').style.width = progress + '%';
+    }
+    
+    // Play scene with narration
+    function playScene(index) {
+      if (index >= scenes.length) {
+        isPlaying = false;
+        document.getElementById('playPauseBtn').textContent = '▶';
+        document.getElementById('playPauseBtn').classList.remove('active');
+        document.getElementById('speakingIndicator').classList.add('paused');
+        return;
+      }
+      
+      currentScene = index;
+      showScene(index);
+      document.getElementById('speakingIndicator').classList.remove('paused');
+      
+      speak(scenes[index].narration, () => {
+        if (isPlaying) {
+          setTimeout(() => playScene(index + 1), 500);
+        }
+      });
+    }
+    
+    // Start video
+    function startVideo() {
+      document.getElementById('startScreen').classList.add('hidden');
+      isPlaying = true;
+      document.getElementById('playPauseBtn').textContent = '⏸';
+      document.getElementById('playPauseBtn').classList.add('active');
+      
+      // Start timer
+      timerInterval = setInterval(() => {
+        elapsedTime++;
+        const mins = Math.floor(elapsedTime / 60);
+        const secs = elapsedTime % 60;
+        document.getElementById('timer').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+      }, 1000);
+      
+      playScene(0);
+    }
+    
+    // Controls
+    document.getElementById('startBtn').addEventListener('click', startVideo);
+    
+    document.getElementById('playPauseBtn').addEventListener('click', () => {
+      if (isPlaying) {
+        isPlaying = false;
+        synth.pause();
+        document.getElementById('playPauseBtn').textContent = '▶';
+        document.getElementById('playPauseBtn').classList.remove('active');
+        document.getElementById('speakingIndicator').classList.add('paused');
+      } else {
+        isPlaying = true;
+        if (synth.paused) {
+          synth.resume();
+        } else {
+          playScene(currentScene);
+        }
+        document.getElementById('playPauseBtn').textContent = '⏸';
+        document.getElementById('playPauseBtn').classList.add('active');
+        document.getElementById('speakingIndicator').classList.remove('paused');
+      }
+    });
+    
+    document.getElementById('prevBtn').addEventListener('click', () => {
+      if (currentScene > 0) {
+        synth.cancel();
+        currentScene--;
+        if (isPlaying) {
+          playScene(currentScene);
+        } else {
+          showScene(currentScene);
+        }
+      }
+    });
+    
+    document.getElementById('nextBtn').addEventListener('click', () => {
+      if (currentScene < scenes.length - 1) {
+        synth.cancel();
+        currentScene++;
+        if (isPlaying) {
+          playScene(currentScene);
+        } else {
+          showScene(currentScene);
+        }
+      }
+    });
+    
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      synth.cancel();
+      currentScene = 0;
+      elapsedTime = 0;
+      document.getElementById('timer').textContent = '0:00';
+      if (isPlaying) {
+        playScene(0);
+      } else {
+        showScene(0);
+      }
+    });
+    
+    document.getElementById('muteBtn').addEventListener('click', function() {
+      isMuted = !isMuted;
+      this.textContent = isMuted ? '🔇' : '🔊';
+      if (currentUtterance) {
+        currentUtterance.volume = isMuted ? 0 : document.getElementById('volumeSlider').value;
+      }
+    });
+    
+    document.getElementById('volumeSlider').addEventListener('input', function() {
+      if (currentUtterance && !isMuted) {
+        currentUtterance.volume = this.value;
+      }
+    });
+    
+    // Keyboard controls
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (document.getElementById('startScreen').classList.contains('hidden')) {
+          document.getElementById('playPauseBtn').click();
+        } else {
+          startVideo();
+        }
+      } else if (e.code === 'ArrowRight') {
+        document.getElementById('nextBtn').click();
+      } else if (e.code === 'ArrowLeft') {
+        document.getElementById('prevBtn').click();
+      } else if (e.code === 'KeyR') {
+        document.getElementById('restartBtn').click();
+      } else if (e.code === 'KeyM') {
+        document.getElementById('muteBtn').click();
+      }
+    });
+    
+    // Initialize
+    createParticles();
+    showScene(0);
+  </script>
+</body>
+</html>
